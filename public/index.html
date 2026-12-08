@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мой статический сайт</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      background-attachment: fixed;
+      color: white;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 32px 16px;
+    }
+    .container {
+      width: 100%;
+      max-width: 640px;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 32px;
+      border-radius: 20px;
+    }
+    h1 { font-size: 40px; margin: 0 0 12px; text-align: center; }
+    h2 { font-size: 22px; margin: 32px 0 12px; }
+    p { font-size: 18px; opacity: 0.9; line-height: 1.5; }
+    .intro p { text-align: center; margin: 6px 0; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input[type="text"], input[type="file"] {
+      flex: 1 1 200px;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      background: rgba(255, 255, 255, 0.9);
+      color: #222;
+      font-size: 16px;
+    }
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #4b3a9e;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #ece8ff; }
+    :focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
+    .result { min-height: 24px; margin: 12px 0 0; font-size: 18px; }
+    ul { padding-left: 20px; margin: 12px 0 0; }
+    li { margin: 6px 0; font-size: 17px; word-break: break-all; }
+    a { color: #ffe08a; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="intro">
+      <h1>Привет, облако!</h1>
+      <p>Этот сайт развёрнут автоматически из GitHub</p>
+      <p>Изменения появляются при каждом push в ветку main</p>
+    </div>
+
+    <h2>1. Функция</h2>
+    <div class="row">
+      <input type="text" id="name" placeholder="Ваше имя (можно пустым)" aria-label="Ваше имя">
+      <button type="button" id="hello-btn">Вызвать функцию</button>
+    </div>
+    <p class="result" id="hello-out"></p>
+
+    <h2>2. Хранилище файлов</h2>
+    <form id="upload-form" class="row">
+      <input type="file" id="file" aria-label="Файл для загрузки" required>
+      <button type="submit">Загрузить</button>
+    </form>
+    <p class="result" id="upload-out"></p>
+    <ul id="files"></ul>
+  </main>
+
+  <script>
+    const helloOut = document.getElementById("hello-out");
+    const uploadOut = document.getElementById("upload-out");
+    const filesList = document.getElementById("files");
+
+    document.getElementById("hello-btn").addEventListener("click", async () => {
+      const name = document.getElementById("name").value.trim();
+      helloOut.textContent = "Вызываю функцию…";
+      try {
+        const res = await fetch("/api/hello?name=" + encodeURIComponent(name));
+        helloOut.textContent = await res.text();
+      } catch (err) {
+        helloOut.textContent = "Не удалось вызвать функцию. Проверьте, что сайт открыт по адресу Netlify.";
+      }
+    });
+
+    async function loadFiles() {
+      filesList.replaceChildren();
+      try {
+        const res = await fetch("/api/files");
+        const names = await res.json();
+        if (names.length === 0) {
+          const li = document.createElement("li");
+          li.textContent = "Файлов пока нет. Выберите файл и нажмите «Загрузить».";
+          filesList.append(li);
+          return;
+        }
+        for (const name of names) {
+          const li = document.createElement("li");
+          const a = document.createElement("a");
+          a.href = "/api/files/" + encodeURIComponent(name);
+          a.textContent = name;
+          a.target = "_blank";
+          a.rel = "noopener";
+          li.append(a);
+          filesList.append(li);
+        }
+      } catch (err) {
+        const li = document.createElement("li");
+        li.textContent = "Не удалось загрузить список файлов.";
+        filesList.append(li);
+      }
+    }
+
+    document.getElementById("upload-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const input = document.getElementById("file");
+      const data = new FormData();
+      data.append("file", input.files[0]);
+      uploadOut.textContent = "Загружаю…";
+      try {
+        const res = await fetch("/api/files", { method: "POST", body: data });
+        if (!res.ok) {
+          uploadOut.textContent = "Ошибка: " + (await res.text());
+          return;
+        }
+        uploadOut.textContent = "Файл загружен.";
+        input.value = "";
+        loadFiles();
+      } catch (err) {
+        uploadOut.textContent = "Не удалось загрузить файл.";
+      }
+    });
+
+    loadFiles();
+  </script>
+</body>
+</html>
